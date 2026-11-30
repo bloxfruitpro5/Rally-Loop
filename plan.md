@@ -8,7 +8,7 @@ Starting point: blank Flutter counter in [`app/lib/main.dart`](app/lib/main.dart
 - [x] Build Home/Dashboard page from mockup
 - [x] Build Train choose / record / side-by-side pages
 - [x] Build Session Recap and Coach Chat (scripted)
-- [ ] Build Community, Challenges, and Me stub pages
+- [x] Build Community, Challenges, and Me stub pages
 - [ ] Firebase setup, email/password auth, user docs
 - [ ] Local Flask /analyze with MediaPipe + AnalysisApi
 - [ ] Real recording, Storage upload, Firestore sessions/swings
@@ -70,13 +70,13 @@ Build screens against mock data in this order so each PR/step is reviewable on w
 4. **Train Step 3 — Side-by-side** — DONE: REFERENCE vs YOU, phase scrubber, metrics, deviation card, Next swing / Ask Coach.
 5. **Session Recap** — DONE: stats, Priority 1 fix + drill, match-score chart, Share / Ask Coach; wired after compare via Finish session.
 6. **Coach Chat** — DONE: stroke chip, grounded bubbles, suggestion chips, composer with scripted replies.
-7. **Community feed** — filters, post card (video placeholder + AI summary), Give feedback.
-8. **Challenges** — active challenge + progress, team leaderboard (You highlighted), milestone badges.
-9. **Me (profile stub)** — name, grade/score, streak, question-ask points placeholder, sign-out placeholder.
+7. **Community feed** — DONE: filters, post cards with pose preview + AI summary, likes/replies, Give feedback.
+8. **Challenges** — DONE: active challenge + progress, team leaderboard, milestone circles; toggled from Community.
+9. **Me (profile stub)** — DONE: score, streak, question points/leaderboard, milestones, sign-out placeholder.
 
-Wire flows: Home CTA → Train wizard → Recap → Ask Coach; Community ↔ Challenges via header/tab.
+Wire flows: Home CTA → Train wizard → Recap → Ask Coach; Community ↔ Challenges via header; Home challenge / Me links into Challenges.
 
-**Alpha exit:** full UI on web/device with mock data only.
+**Alpha exit:** full UI on web/device with mock data only. **Alpha 1.2 complete.**
 
 ---
 

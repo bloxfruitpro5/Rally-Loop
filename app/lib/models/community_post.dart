@@ -7,7 +7,9 @@ class CommunityPost {
     required this.caption,
     required this.aiSummary,
     required this.feedbackCount,
+    required this.likeCount,
     required this.filterTag,
+    this.isPersonalBest = false,
   });
 
   final String id;
@@ -19,5 +21,7 @@ class CommunityPost {
   final String caption;
   final String aiSummary;
   final int feedbackCount;
+  final int likeCount;
   final String filterTag;
+  final bool isPersonalBest;
 }

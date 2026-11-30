@@ -26,10 +26,30 @@ void main() {
     expect(data.recap.matchScores, isNotEmpty);
     expect(data.messages.where((message) => message.fromCoach), isNotEmpty);
     expect(data.posts.first.gradeLabel, contains('G2'));
+    expect(data.filteredPosts, isNotEmpty);
     expect(data.leaderboard.where((entry) => entry.isYou), hasLength(1));
+    expect(data.questionLeaderboard.where((entry) => entry.isYou), hasLength(1));
     expect(data.badges, isNotEmpty);
     expect(data.challenge.timeLeftLabel, isNotEmpty);
     expect(data.challenge.goal, greaterThan(data.challenge.progress));
+  });
+
+  test('community filters and challenges toggle', () {
+    final data = MockData();
+    expect(data.showChallenges, isFalse);
+    expect(data.filteredPosts.every((post) => post.filterTag == 'My team'), isTrue);
+
+    data.selectCommunityFilter('Following');
+    expect(data.filteredPosts, hasLength(1));
+    expect(data.filteredPosts.first.author, 'Luis M.');
+
+    data.selectCommunityFilter('All strokes');
+    expect(data.filteredPosts, hasLength(data.posts.length));
+
+    data.openChallenges();
+    expect(data.showChallenges, isTrue);
+    data.openCommunityFeed();
+    expect(data.showChallenges, isFalse);
   });
 
   test('train wizard walks choose, record, side-by-side, and recap', () {
@@ -95,11 +115,43 @@ void main() {
     await tester.tap(find.text('Community'));
     await tester.pumpAndSettle();
     expect(find.text('Jordan L.'), findsOneWidget);
+    expect(find.textContaining('AI SUMMARY'), findsWidgets);
+    expect(find.text('Give feedback'), findsWidgets);
 
     await tester.tap(find.text('Me'));
     await tester.pumpAndSettle();
     expect(find.text('42 question points'), findsOneWidget);
+    expect(find.text('Questions leaderboard'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('500 SWINGS'), 300);
     expect(find.text('500 SWINGS'), findsOneWidget);
+  });
+
+  testWidgets('community opens challenges and returns to feed', (tester) async {
+    tester.view.physicalSize = const Size(900, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const RallyLoopApp());
+    await tester.pump();
+
+    await tester.tap(find.text('Community'));
+    await tester.pumpAndSettle();
+    expect(find.text('Jordan L.'), findsOneWidget);
+    expect(find.text('NEW PB'), findsOneWidget);
+
+    await tester.tap(find.text('Challenges').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Serve Consistency 100'), findsOneWidget);
+    expect(find.text('Team leaderboard'), findsOneWidget);
+    expect(find.text('Alex P.'), findsOneWidget);
+    expect(find.text('Milestones earned'), findsOneWidget);
+    expect(find.text('TOP 10% HITTER'), findsOneWidget);
+
+    await tester.tap(find.text('Feed'));
+    await tester.pumpAndSettle();
+    expect(find.text('Jordan L.'), findsOneWidget);
+    expect(find.text('+ Post clip'), findsOneWidget);
   });
 
   testWidgets('home opens train wizard through recap and coach', (tester) async {

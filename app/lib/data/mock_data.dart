@@ -182,26 +182,41 @@ class MockData extends ChangeNotifier {
       aiSummary:
           'Teammates agree on two things: the toss drifts behind your head, and your legs are already straight before contact.',
       feedbackCount: 7,
+      likeCount: 12,
       filterTag: 'My team',
     ),
     CommunityPost(
       id: 'p-2',
+      author: 'Sam R.',
+      gradeLabel: 'G1 - 88',
+      strokeId: 'fh',
+      caption: 'Open-stance forehand from the alley.',
+      aiSummary: 'Peers praise the unit turn; a few still want the finish higher over the shoulder.',
+      feedbackCount: 3,
+      likeCount: 18,
+      filterTag: 'My team',
+      isPersonalBest: true,
+    ),
+    CommunityPost(
+      id: 'p-3',
       author: 'Priya S.',
       gradeLabel: 'G1 - 84',
       strokeId: 'fh',
       caption: 'Forehand still flying long. Where am I late?',
       aiSummary: 'Replies agree the contact is late and the follow-through wraps too early.',
       feedbackCount: 4,
-      filterTag: 'My team',
+      likeCount: 9,
+      filterTag: 'All strokes',
     ),
     CommunityPost(
-      id: 'p-3',
+      id: 'p-4',
       author: 'Luis M.',
       gradeLabel: 'G3 - 66',
       strokeId: 'bh',
       caption: 'Two-handed backhand, looking for spacing cues.',
       aiSummary: 'Feedback says the non-dominant hand is pulling off the racquet early.',
       feedbackCount: 6,
+      likeCount: 5,
       filterTag: 'Following',
     ),
   ];
@@ -213,8 +228,8 @@ class MockData extends ChangeNotifier {
     progress: 68,
     goal: 100,
     unit: 'serves',
-    timeLeftLabel: '2d 04h left',
-    topPercent: 12,
+    timeLeftLabel: '3d 04h left',
+    topPercent: 18,
   );
 
   final List<LeaderboardEntry> leaderboard = const [
@@ -224,11 +239,22 @@ class MockData extends ChangeNotifier {
     LeaderboardEntry(name: 'Jordan L.', points: 63, isYou: false),
   ];
 
+  /// Question-ask leaderboard for Me / Community social proof.
+  final List<LeaderboardEntry> questionLeaderboard = const [
+    LeaderboardEntry(name: 'Priya S.', points: 61, isYou: false),
+    LeaderboardEntry(name: 'Maya', points: 42, isYou: true),
+    LeaderboardEntry(name: 'Jordan L.', points: 37, isYou: false),
+    LeaderboardEntry(name: 'Luis M.', points: 29, isYou: false),
+  ];
+
   final List<MilestoneBadge> badges = const [
     MilestoneBadge(title: '500 SWINGS', unlocked: true),
     MilestoneBadge(title: '10-DAY STREAK', unlocked: true),
-    MilestoneBadge(title: 'SERVE 90', unlocked: false),
+    MilestoneBadge(title: 'TOP 10% HITTER', unlocked: false),
   ];
+
+  String communityFilter = 'My team';
+  bool showChallenges = false;
 
   /// Train wizard selection. Steps: 0 choose, 1 record, 2 side-by-side, 3 recap.
   String selectedStrokeId = 'fh';
@@ -248,6 +274,11 @@ class MockData extends ChangeNotifier {
   int get totalSwings => 142;
 
   List<Swing> get recentSwings => swings.take(3).toList();
+
+  List<CommunityPost> get filteredPosts {
+    if (communityFilter == 'All strokes') return posts;
+    return posts.where((post) => post.filterTag == communityFilter).toList();
+  }
 
   Swing get comparisonSwing {
     final index = focusSwingIndex;
@@ -349,6 +380,24 @@ class MockData extends ChangeNotifier {
 
   void openRecap() {
     trainStep = 3;
+    notifyListeners();
+  }
+
+  void selectCommunityFilter(String filter) {
+    if (communityFilter == filter) return;
+    communityFilter = filter;
+    notifyListeners();
+  }
+
+  void openCommunityFeed() {
+    if (!showChallenges) return;
+    showChallenges = false;
+    notifyListeners();
+  }
+
+  void openChallenges() {
+    if (showChallenges) return;
+    showChallenges = true;
     notifyListeners();
   }
 

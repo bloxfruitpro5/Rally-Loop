@@ -13,4 +13,6 @@ abstract final class AppColors {
   static const border = Color(0xFF374151);
   static const onAccent = Color(0xFF111827);
   static const insightBg = Color(0xFF3F1D1D);
+  static const aiSummaryBg = Color(0xFF2A2140);
+  static const aiSummaryBorder = Color(0xFF7C6BCF);
 }

@@ -130,6 +130,10 @@ class HomeScreen extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           AppCard(
+            onTap: () {
+              data.openChallenges();
+              context.read<ShellController>().select(3);
+            },
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
