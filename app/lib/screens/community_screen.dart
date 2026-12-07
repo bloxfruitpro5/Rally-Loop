@@ -16,13 +16,19 @@ class CommunityScreen extends StatelessWidget {
     final data = context.watch<MockData>();
     return Scaffold(
       appBar: AppBar(
+        leading: data.showChallenges
+            ? IconButton(
+                icon: const Icon(Icons.arrow_back),
+                onPressed: data.openCommunityFeed,
+              )
+            : null,
         title: Text(data.showChallenges ? 'Challenges' : 'Community'),
         actions: [
-          TextButton(
-            onPressed: data.showChallenges ? data.openCommunityFeed : data.openChallenges,
-            child: Text(data.showChallenges ? 'Feed' : 'Challenges'),
-          ),
-          if (!data.showChallenges)
+          if (!data.showChallenges) ...[
+            TextButton(
+              onPressed: data.openChallenges,
+              child: const Text('Challenges'),
+            ),
             TextButton(
               onPressed: () {
                 ScaffoldMessenger.of(context).showSnackBar(
@@ -31,6 +37,7 @@ class CommunityScreen extends StatelessWidget {
               },
               child: const Text('+ Post clip'),
             ),
+          ],
         ],
       ),
       body: data.showChallenges ? const ChallengesScreen() : const _CommunityFeed(),

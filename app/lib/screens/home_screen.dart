@@ -8,6 +8,7 @@ import 'package:rallyloop/widgets/neon_button.dart';
 import 'package:rallyloop/widgets/pill_badge.dart';
 import 'package:rallyloop/widgets/pose_frame.dart';
 import 'package:rallyloop/widgets/progress_bar.dart';
+import 'package:rallyloop/widgets/profile_avatar.dart';
 import 'package:rallyloop/widgets/score_ring.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -28,9 +29,9 @@ class HomeScreen extends StatelessWidget {
             style: const TextStyle(color: AppColors.warning, fontWeight: FontWeight.w800),
           ),
           const SizedBox(width: 12),
-          const Padding(
-            padding: EdgeInsets.only(right: 16),
-            child: Icon(Icons.sports_tennis, color: AppColors.accent),
+          Padding(
+            padding: const EdgeInsets.only(right: 16),
+            child: ProfileAvatar(user: user, radius: 16),
           ),
         ],
       ),
@@ -168,20 +169,33 @@ class HomeScreen extends StatelessWidget {
             },
           ),
           const SizedBox(height: 20),
-          Text('Recent swings', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'This session',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                ),
+              ),
+              Text(
+                '${data.sessionSwings.length} swings',
+                style: const TextStyle(color: AppColors.textMuted, fontWeight: FontWeight.w600),
+              ),
+            ],
+          ),
           const SizedBox(height: 10),
           SizedBox(
-            height: 104,
+            height: 88,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
-              itemCount: data.recentSwings.length,
+              itemCount: data.sessionSwings.length,
               separatorBuilder: (_, _) => const SizedBox(width: 10),
               itemBuilder: (context, index) {
-                final swing = data.recentSwings[index];
+                final swing = data.sessionSwings[index];
                 return SizedBox(
-                  width: 120,
+                  width: 118,
                   child: AppCard(
-                    padding: const EdgeInsets.all(12),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                     onTap: () {
                       data.openComparison(swing.id);
                       context.read<ShellController>().select(1);
@@ -189,27 +203,23 @@ class HomeScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          '${swing.matchPercent}%',
+                          '#${index + 1} · ${swing.matchPercent}%',
                           style: const TextStyle(
                             color: AppColors.accent,
                             fontWeight: FontWeight.w800,
-                            fontSize: 22,
+                            fontSize: 16,
+                            height: 1.1,
                           ),
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: 6),
                         Text(
                           data.strokeById(swing.strokeId).shortLabel,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
-                        ),
-                        Text(
-                          swing.largestDeviation,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: AppColors.textMuted, fontSize: 11),
+                          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12, height: 1.1),
                         ),
                       ],
                     ),

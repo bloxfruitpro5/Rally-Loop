@@ -72,9 +72,11 @@ Build screens against mock data in this order so each PR/step is reviewable on w
 6. **Coach Chat** — DONE: stroke chip, grounded bubbles, suggestion chips, composer with scripted replies.
 7. **Community feed** — DONE: filters, post cards with pose preview + AI summary, likes/replies, Give feedback.
 8. **Challenges** — DONE: active challenge + progress, team leaderboard, milestone circles; toggled from Community.
-9. **Me (profile stub)** — DONE: score, streak, question points/leaderboard, milestones, sign-out placeholder.
+9. **Me (profile stub)** — DONE: editable profile (name/age/doubles/photo), training stats, question leaderboard, milestones.
 
-Wire flows: Home CTA → Train wizard → Recap → Ask Coach; Community ↔ Challenges via header; Home challenge / Me links into Challenges.
+Wire flows: Home CTA → Train wizard → Recap → Ask Coach; Community ↔ Challenges via back button; Home challenge / Me links into Challenges.
+
+**Post-1.2 polish:** session swing lineup on Home + side-by-side; deep-link back buttons; Edit Profile screen.
 
 **Alpha exit:** full UI on web/device with mock data only. **Alpha 1.2 complete.**
 

@@ -7,6 +7,7 @@ import 'package:rallyloop/theme/app_colors.dart';
 import 'package:rallyloop/widgets/neon_button.dart';
 import 'package:rallyloop/widgets/pill_badge.dart';
 import 'package:rallyloop/widgets/pose_frame.dart';
+import 'package:rallyloop/widgets/tennis_figure_painter.dart';
 
 class TrainCompareScreen extends StatelessWidget {
   const TrainCompareScreen({super.key});
@@ -17,7 +18,7 @@ class TrainCompareScreen extends StatelessWidget {
     final swing = data.comparisonSwing;
     final stroke = data.strokeById(swing.strokeId);
     final phases = stroke.phases;
-    final swingNumber = (data.focusSwingIndex ?? 0) + 1;
+    final selectedIndex = data.focusSwingIndex ?? 0;
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
@@ -28,7 +29,10 @@ class TrainCompareScreen extends StatelessWidget {
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 12),
-            child: PillBadge(label: data.previewSpeedLabel, tone: PillTone.neutral),
+            child: PillBadge(
+              label: '${data.focusedSwingNumber}/${data.sessionSwings.length}',
+              tone: PillTone.accent,
+            ),
           ),
         ],
       ),
@@ -36,18 +40,79 @@ class TrainCompareScreen extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
         children: [
           Text(
-            'Swing $swingNumber · ${stroke.name}',
-            style: const TextStyle(color: AppColors.textMuted),
+            'Session swings',
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 84,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: data.sessionSwings.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 8),
+              itemBuilder: (context, index) {
+                final item = data.sessionSwings[index];
+                final selected = index == selectedIndex;
+                return InkWell(
+                  onTap: () => data.selectSwingAt(index),
+                  borderRadius: BorderRadius.circular(14),
+                  child: Ink(
+                    width: 88,
+                    decoration: BoxDecoration(
+                      color: AppColors.card,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: selected ? AppColors.accent : AppColors.border,
+                        width: selected ? 2 : 1,
+                      ),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '#${index + 1}',
+                            style: TextStyle(
+                              color: selected ? AppColors.accent : AppColors.textMuted,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 11,
+                            ),
+                          ),
+                          Text(
+                            '${item.matchPercent}%',
+                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+                          ),
+                          const Spacer(),
+                          Text(
+                            data.strokeById(item.strokeId).shortLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: AppColors.textMuted, fontSize: 10),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
           ),
           const SizedBox(height: 16),
+          Text(
+            'Swing ${data.focusedSwingNumber} · ${stroke.name} · ${swing.matchPercent}%',
+            style: const TextStyle(color: AppColors.textMuted, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 12),
           SizedBox(
-            height: 260,
+            height: 240,
             child: Row(
               children: [
                 Expanded(
                   child: _ComparePanel(
                     title: 'REFERENCE',
                     color: AppColors.referenceBlue,
+                    role: FigureRole.coach,
                     phase: data.phaseIndex,
                   ),
                 ),
@@ -109,7 +174,6 @@ class TrainCompareScreen extends StatelessWidget {
             label: phases[data.phaseIndex].label,
             onChanged: (value) => data.selectPhase(value.round()),
           ),
-          const SizedBox(height: 4),
           _MetricRow(
             label: 'Joint match vs reference',
             value: '${swing.matchPercent}%',
@@ -142,36 +206,39 @@ class TrainCompareScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 16),
+          NeonButton(
+            label: 'Ask Coach',
+            onPressed: () => context.read<ShellController>().select(2),
+          ),
+          const SizedBox(height: 10),
           Row(
             children: [
               Expanded(
                 child: OutlinedButton(
-                  onPressed: data.nextSwing,
+                  onPressed: data.openSwingRecap,
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppColors.textPrimary,
                     side: const BorderSide(color: AppColors.border),
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                   ),
-                  child: const Text('Next swing', style: TextStyle(fontWeight: FontWeight.w700)),
+                  child: const Text("This swing's recap", style: TextStyle(fontWeight: FontWeight.w700)),
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: NeonButton(
-                  label: 'Ask Coach',
-                  onPressed: () => context.read<ShellController>().select(2),
+                child: OutlinedButton(
+                  onPressed: data.openSessionRecap,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.accent,
+                    side: const BorderSide(color: AppColors.accent),
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  ),
+                  child: const Text('Session recap', style: TextStyle(fontWeight: FontWeight.w700)),
                 ),
               ),
             ],
-          ),
-          const SizedBox(height: 8),
-          TextButton(
-            onPressed: data.openRecap,
-            child: const Text(
-              'Finish session → Today’s recap',
-              style: TextStyle(color: AppColors.accent, fontWeight: FontWeight.w700),
-            ),
           ),
         ],
       ),
@@ -184,6 +251,7 @@ class _ComparePanel extends StatelessWidget {
     required this.title,
     required this.color,
     required this.phase,
+    this.role = FigureRole.player,
     this.matchPercent,
     this.highlightElbow = false,
   });
@@ -191,6 +259,7 @@ class _ComparePanel extends StatelessWidget {
   final String title;
   final Color color;
   final int phase;
+  final FigureRole role;
   final int? matchPercent;
   final bool highlightElbow;
 
@@ -213,6 +282,7 @@ class _ComparePanel extends StatelessWidget {
           child: PoseFrame(
             color: color,
             phase: phase,
+            role: role,
             highlightElbow: highlightElbow,
           ),
         ),

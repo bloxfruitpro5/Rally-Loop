@@ -17,12 +17,35 @@ const _phases = [
 
 /// Alpha seed. Screens read this until Firebase lands in Beta.
 class MockData extends ChangeNotifier {
-  final UserProfile user = const UserProfile(
+  UserProfile user = UserProfile(
     name: 'Maya',
+    age: 16,
     grade: 'Varsity',
+    doublesPosition: DoublesPosition.ad,
     streakDays: 12,
     questionPoints: 42,
     techniqueScore: 78,
+    avatarIconId: 'tennis',
+  );
+
+  final TrainingStats trainingStats = const TrainingStats(
+    totalSessions: 18,
+    totalSwings: 142,
+    overallAccuracy: 78,
+    bestAccuracy: 94,
+    avgSessionMinutes: 34,
+    swingsByStroke: {
+      'fh': 52,
+      'bh': 38,
+      'serve': 29,
+      'return': 23,
+    },
+    accuracyByStroke: {
+      'fh': 82,
+      'bh': 71,
+      'serve': 64,
+      'return': 77,
+    },
   );
 
   final List<Stroke> strokes = const [
@@ -69,12 +92,13 @@ class MockData extends ChangeNotifier {
     lastFix: 'Last fix: rotate shoulders earlier.',
   );
 
+  /// Current training session swings (shown on Home + side-by-side lineup).
   final List<Swing> swings = [
     Swing(
       id: 'sw-1',
       strokeId: 'fh',
       matchPercent: 91,
-      recordedAt: DateTime(2026, 11, 15, 16, 40),
+      recordedAt: DateTime(2026, 11, 30, 15, 10),
       largestDeviation: 'Late contact',
       largestDeviationDetail: 'elbow collapse',
       metrics: const [
@@ -86,9 +110,21 @@ class MockData extends ChangeNotifier {
     ),
     Swing(
       id: 'sw-2',
+      strokeId: 'fh',
+      matchPercent: 84,
+      recordedAt: DateTime(2026, 11, 30, 15, 12),
+      largestDeviation: 'Open racquet face',
+      largestDeviationDetail: 'face opens 9° through contact',
+      metrics: const [
+        JointMetric(joint: 'Wrist', deltaDegrees: 9),
+        JointMetric(joint: 'Elbow', deltaDegrees: -8),
+      ],
+    ),
+    Swing(
+      id: 'sw-3',
       strokeId: 'bh',
       matchPercent: 78,
-      recordedAt: DateTime(2026, 11, 15, 16, 28),
+      recordedAt: DateTime(2026, 11, 30, 15, 15),
       largestDeviation: 'Short backswing',
       largestDeviationDetail: 'The backhand takeback stops short of the reference.',
       metrics: const [
@@ -98,10 +134,22 @@ class MockData extends ChangeNotifier {
       ],
     ),
     Swing(
-      id: 'sw-3',
+      id: 'sw-4',
+      strokeId: 'bh',
+      matchPercent: 81,
+      recordedAt: DateTime(2026, 11, 30, 15, 17),
+      largestDeviation: 'Early hip open',
+      largestDeviationDetail: 'hips open before the shoulders finish turning',
+      metrics: const [
+        JointMetric(joint: 'Hip', deltaDegrees: 12),
+        JointMetric(joint: 'Shoulder', deltaDegrees: -6),
+      ],
+    ),
+    Swing(
+      id: 'sw-5',
       strokeId: 'serve',
       matchPercent: 72,
-      recordedAt: DateTime(2026, 11, 14, 18, 5),
+      recordedAt: DateTime(2026, 11, 30, 15, 20),
       largestDeviation: 'Toss too far forward',
       largestDeviationDetail: 'Trophy pose is closed and the toss lands in front of the front foot.',
       metrics: const [
@@ -111,10 +159,10 @@ class MockData extends ChangeNotifier {
       ],
     ),
     Swing(
-      id: 'sw-4',
+      id: 'sw-6',
       strokeId: 'return',
       matchPercent: 82,
-      recordedAt: DateTime(2026, 11, 14, 17, 50),
+      recordedAt: DateTime(2026, 11, 30, 15, 23),
       largestDeviation: 'Split step late',
       largestDeviationDetail: 'The split step lands after the opponent’s contact.',
       metrics: const [
@@ -265,15 +313,24 @@ class MockData extends ChangeNotifier {
   double previewSpeed = 1;
   bool previewFlipped = false;
 
+  /// When true, recap shows one swing; otherwise the full session.
+  bool recapIsSwingScoped = false;
+
   static const previewSpeeds = [1.0, 0.5, 0.25];
 
   int _localId = 0;
 
   Stroke get selectedStroke => strokeById(selectedStrokeId);
 
-  int get totalSwings => 142;
+  int get totalSwings => trainingStats.totalSwings;
 
-  List<Swing> get recentSwings => swings.take(3).toList();
+  /// All swings from the current training session.
+  List<Swing> get sessionSwings => List.unmodifiable(swings);
+
+  int get focusedSwingNumber {
+    final index = focusSwingIndex ?? 0;
+    return index.clamp(0, swings.isEmpty ? 0 : swings.length - 1) + 1;
+  }
 
   List<CommunityPost> get filteredPosts {
     if (communityFilter == 'All strokes') return posts;
@@ -369,17 +426,56 @@ class MockData extends ChangeNotifier {
     notifyListeners();
   }
 
-  void nextSwing() {
-    final current = focusSwingIndex ?? swings.indexWhere((swing) => swing.strokeId == selectedStrokeId);
-    final next = (current + 1) % swings.length;
-    focusSwingIndex = next;
-    selectedStrokeId = swings[next].strokeId;
+  void selectSwingAt(int index) {
+    if (swings.isEmpty) return;
+    final clamped = index.clamp(0, swings.length - 1);
+    focusSwingIndex = clamped;
+    selectedStrokeId = swings[clamped].strokeId;
     phaseIndex = 2;
     notifyListeners();
   }
 
-  void openRecap() {
+  void openSessionRecap() {
+    recapIsSwingScoped = false;
     trainStep = 3;
+    notifyListeners();
+  }
+
+  void openSwingRecap({String? swingId}) {
+    if (swingId != null) {
+      final index = swings.indexWhere((swing) => swing.id == swingId);
+      if (index >= 0) {
+        focusSwingIndex = index;
+        selectedStrokeId = swings[index].strokeId;
+      }
+    }
+    recapIsSwingScoped = true;
+    trainStep = 3;
+    notifyListeners();
+  }
+
+  /// Kept for older call sites; opens the full session recap.
+  void openRecap() => openSessionRecap();
+
+  void updateProfile({
+    String? name,
+    int? age,
+    DoublesPosition? doublesPosition,
+    String? avatarIconId,
+    Uint8List? photoBytes,
+    bool clearPhoto = false,
+  }) {
+    if (name != null) user.name = name.trim().isEmpty ? user.name : name.trim();
+    if (age != null) user.age = age.clamp(8, 99);
+    if (doublesPosition != null) user.doublesPosition = doublesPosition;
+    if (avatarIconId != null) {
+      user.avatarIconId = avatarIconId;
+      user.photoBytes = null;
+    }
+    if (clearPhoto) user.photoBytes = null;
+    if (photoBytes != null) {
+      user.photoBytes = photoBytes;
+    }
     notifyListeners();
   }
 

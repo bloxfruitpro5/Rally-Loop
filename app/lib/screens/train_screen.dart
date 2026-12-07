@@ -9,6 +9,7 @@ import 'package:rallyloop/widgets/app_card.dart';
 import 'package:rallyloop/widgets/neon_button.dart';
 import 'package:rallyloop/widgets/pill_badge.dart';
 import 'package:rallyloop/widgets/pose_frame.dart';
+import 'package:rallyloop/widgets/tennis_figure_painter.dart';
 
 class TrainScreen extends StatelessWidget {
   const TrainScreen({super.key});
@@ -79,6 +80,7 @@ class TrainChooseScreen extends StatelessWidget {
                   aspectRatio: 16 / 10,
                   child: PoseFrame(
                     color: AppColors.referenceBlue,
+                    role: FigureRole.coach,
                     phase: data.phaseIndex,
                     showPlay: true,
                     topLeftLabel: 'REFERENCE',

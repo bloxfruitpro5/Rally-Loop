@@ -15,91 +15,54 @@ class SessionRecapScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final data = context.watch<MockData>();
     final recap = data.recap;
+    final swingScoped = data.recapIsSwingScoped;
+    final swing = data.comparisonSwing;
+    final stroke = data.strokeById(swing.strokeId);
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
           onPressed: data.backTrainStep,
         ),
-        title: const Text("Today's recap"),
+        title: Text(swingScoped ? 'Swing recap' : "Today's recap"),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
         children: [
           Row(
             children: [
-              const PillBadge(label: 'SESSION COMPLETE', tone: PillTone.accent),
+              PillBadge(
+                label: swingScoped ? 'SWING ${data.focusedSwingNumber}' : 'SESSION COMPLETE',
+                tone: PillTone.accent,
+              ),
               const SizedBox(width: 8),
               Text(
-                '• ${recap.durationLabel}',
+                swingScoped ? '• ${stroke.name}' : '• ${recap.durationLabel}',
                 style: const TextStyle(color: AppColors.textMuted, fontWeight: FontWeight.w700),
               ),
             ],
           ),
           const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(child: _StatCard(label: 'SWINGS', value: '${recap.swingCount}')),
-              const SizedBox(width: 10),
-              Expanded(child: _StatCard(label: 'AVG MATCH', value: '${recap.avgMatch}%')),
-              const SizedBox(width: 10),
-              Expanded(child: _StatCard(label: 'BEST', value: '${recap.bestMatch}%')),
-            ],
-          ),
-          const SizedBox(height: 16),
-          AppCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          if (swingScoped)
+            Row(
               children: [
-                const Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Fix this next practice',
-                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
-                      ),
-                    ),
-                    PillBadge(label: 'PRIORITY 1', tone: PillTone.danger),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  recap.priorityFix,
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(height: 8),
-                Text(recap.priorityDetail, style: const TextStyle(color: AppColors.textMuted, height: 1.4)),
-                const SizedBox(height: 14),
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: AppColors.bg,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppColors.border),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Icon(Icons.fitness_center, color: AppColors.accent, size: 18),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text('Drill', style: TextStyle(fontWeight: FontWeight.w800)),
-                              const SizedBox(height: 4),
-                              Text(recap.drill, style: const TextStyle(color: AppColors.textMuted, height: 1.35)),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+                Expanded(child: _StatCard(label: 'MATCH', value: '${swing.matchPercent}%')),
+                const SizedBox(width: 10),
+                Expanded(child: _StatCard(label: 'STROKE', value: stroke.shortLabel)),
+                const SizedBox(width: 10),
+                Expanded(child: _StatCard(label: 'OF', value: '${data.sessionSwings.length}')),
+              ],
+            )
+          else
+            Row(
+              children: [
+                Expanded(child: _StatCard(label: 'SWINGS', value: '${data.sessionSwings.length}')),
+                const SizedBox(width: 10),
+                Expanded(child: _StatCard(label: 'AVG MATCH', value: '${recap.avgMatch}%')),
+                const SizedBox(width: 10),
+                Expanded(child: _StatCard(label: 'BEST', value: '${recap.bestMatch}%')),
               ],
             ),
-          ),
           const SizedBox(height: 16),
           AppCard(
             child: Column(
@@ -109,21 +72,84 @@ class SessionRecapScreen extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        'MATCH SCORE ACROSS SWINGS',
-                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 0.4,
-                            ),
+                        swingScoped ? 'Fix on this swing' : 'Fix this next practice',
+                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
                       ),
                     ),
-                    PillBadge(label: recap.improvementLabel, tone: PillTone.accent),
+                    const PillBadge(label: 'PRIORITY 1', tone: PillTone.danger),
                   ],
                 ),
                 const SizedBox(height: 12),
-                MatchScoreChart(scores: recap.matchScores),
+                Text(
+                  swingScoped ? swing.largestDeviation : recap.priorityFix,
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  swingScoped ? swing.largestDeviationDetail : recap.priorityDetail,
+                  style: const TextStyle(color: AppColors.textMuted, height: 1.4),
+                ),
+                if (!swingScoped) ...[
+                  const SizedBox(height: 14),
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: AppColors.bg,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Icon(Icons.fitness_center, color: AppColors.accent, size: 18),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text('Drill', style: TextStyle(fontWeight: FontWeight.w800)),
+                                const SizedBox(height: 4),
+                                Text(recap.drill, style: const TextStyle(color: AppColors.textMuted, height: 1.35)),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
+          if (!swingScoped) ...[
+            const SizedBox(height: 16),
+            AppCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'MATCH SCORE ACROSS SWINGS',
+                          style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.4,
+                              ),
+                        ),
+                      ),
+                      PillBadge(label: recap.improvementLabel, tone: PillTone.accent),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  MatchScoreChart(
+                    scores: data.sessionSwings.map((s) => s.matchPercent).toList(),
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 16),
           Row(
             children: [
@@ -152,6 +178,16 @@ class SessionRecapScreen extends StatelessWidget {
               ),
             ],
           ),
+          if (swingScoped) ...[
+            const SizedBox(height: 10),
+            TextButton(
+              onPressed: data.openSessionRecap,
+              child: const Text(
+                'View full session recap',
+                style: TextStyle(color: AppColors.accent, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ],
         ],
       ),
     );
