@@ -117,3 +117,44 @@ app.*.symbols
 !**/ios/**/default.perspectivev3
 !/packages/flutter_tools/test/data/dart_dependencies_test/**/.packages
 !/dev/ci/**/Gemfile.lock
+# ---- RallyLoop additions ----
+# Flutter apps should commit pubspec.lock (the *.lock rule above hides it)
+!pubspec.lock
+
+# Python / Flask server
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+*.egg-info/
+
+# MediaPipe model files (download with server/download_model.py)
+*.task
+server/models/
+
+# Test clips and server uploads (keep videos out of git)
+*.mp4
+*.mov
+*.avi
+*.webm
+server/uploads/
+server/output/
+
+# Secrets: API keys and service accounts must never be committed
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+serviceAccount*.json
+*-firebase-adminsdk-*.json
+
+# OS and editor clutter
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+*.iml
