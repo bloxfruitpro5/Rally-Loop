@@ -33,6 +33,17 @@ curl.exe http://localhost:5000/health
 curl.exe -F "video=@C:\path\to\swing.mp4" -F "stroke=fh" http://localhost:5000/analyze
 ```
 
+## See it in the app
+
+With the server running, open a second terminal:
+
+```powershell
+cd app
+flutter run -d chrome
+```
+
+Then go to Train > Record my attempt > Upload a swing video. The app calls `http://localhost:5000`. To use another address, add `--dart-define=API_BASE_URL=http://192.168.1.20:5000`.
+
 ## API
 
 `GET /health` returns `{"status": "ok", "modelLoaded": true}`.

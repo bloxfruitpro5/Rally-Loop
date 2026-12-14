@@ -1,12 +1,23 @@
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:rallyloop/data/mock_data.dart';
+import 'package:rallyloop/models/stroke.dart';
+import 'package:rallyloop/screens/pose_review_screen.dart';
 import 'package:rallyloop/theme/app_colors.dart';
 import 'package:rallyloop/widgets/neon_button.dart';
 import 'package:rallyloop/widgets/pose_frame.dart';
 
 class TrainRecordScreen extends StatelessWidget {
   const TrainRecordScreen({super.key});
+
+  Future<void> _uploadVideo(BuildContext context, Stroke stroke) async {
+    final video = await ImagePicker().pickVideo(source: ImageSource.gallery);
+    if (video == null || !context.mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => PoseReviewScreen(video: video, stroke: stroke)),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -66,7 +77,19 @@ class TrainRecordScreen extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () => _uploadVideo(context, stroke),
+                icon: const Icon(Icons.upload_outlined),
+                label: const Text('Upload a swing video'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.accent,
+                  side: const BorderSide(color: AppColors.accent),
+                  minimumSize: const Size.fromHeight(50),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+              ),
+              const SizedBox(height: 12),
               NeonButton(
                 label: 'Review side by side',
                 onPressed: data.openReview,

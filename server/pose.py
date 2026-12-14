@@ -36,10 +36,14 @@ JOINTS = {
 }
 
 
-def _angle(a, b, c) -> float:
-    """Angle ABC in degrees using normalized x/y image coordinates."""
-    v1 = (a[0] - b[0], a[1] - b[1])
-    v2 = (c[0] - b[0], c[1] - b[1])
+def _angle(a, b, c, width: int, height: int) -> float:
+    """Angle ABC in degrees, measured in pixels.
+
+    Landmarks are 0 to 1 on both axes, so they have to be scaled back to the
+    frame size first. Otherwise any non-square video gives skewed angles.
+    """
+    v1 = ((a[0] - b[0]) * width, (a[1] - b[1]) * height)
+    v2 = ((c[0] - b[0]) * width, (c[1] - b[1]) * height)
     n1 = math.hypot(*v1)
     n2 = math.hypot(*v2)
     if n1 == 0 or n2 == 0:
@@ -48,7 +52,9 @@ def _angle(a, b, c) -> float:
     return math.degrees(math.acos(max(-1.0, min(1.0, cos))))
 
 
-def joint_angles(landmarks: list[list[float]]) -> dict[str, float | None]:
+def joint_angles(
+    landmarks: list[list[float]], width: int, height: int
+) -> dict[str, float | None]:
     out: dict[str, float | None] = {}
     for joint, (a, b, c) in JOINTS.items():
         pa, pb, pc = landmarks[IDX[a]], landmarks[IDX[b]], landmarks[IDX[c]]
@@ -56,7 +62,7 @@ def joint_angles(landmarks: list[list[float]]) -> dict[str, float | None]:
         if min(pa[3], pb[3], pc[3]) < 0.5:
             out[joint] = None
         else:
-            ang = _angle(pa, pb, pc)
+            ang = _angle(pa, pb, pc, width, height)
             out[joint] = None if math.isnan(ang) else round(ang, 1)
     return out
 
@@ -105,7 +111,11 @@ def analyze_video(path: str, target_fps: float = 15.0, max_frames: int = 300) ->
                     [round(p.x, 4), round(p.y, 4), round(p.z, 4), round(p.visibility or 0.0, 3)]
                     for p in result.pose_landmarks[0]
                 ]
-                frames.append({"tMs": t_ms, "landmarks": lms, "angles": joint_angles(lms)})
+                frames.append({
+                    "tMs": t_ms,
+                    "landmarks": lms,
+                    "angles": joint_angles(lms, width, height),
+                })
             else:
                 frames.append({"tMs": t_ms, "landmarks": None, "angles": None})
             index += 1
