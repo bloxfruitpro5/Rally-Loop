@@ -23,6 +23,10 @@ LANDMARK_NAMES = [
 ]
 IDX = {name: i for i, name in enumerate(LANDMARK_NAMES)}
 
+# Mean brightness change (0 to 255) between small grayscale copies of two
+# frames that counts as a camera cut rather than motion.
+CUT_THRESHOLD = 12.0
+
 # Joint angle = angle at the middle landmark, in degrees.
 JOINTS = {
     "left_elbow": ("left_shoulder", "left_elbow", "left_wrist"),
@@ -67,10 +71,20 @@ def joint_angles(
     return out
 
 
-def analyze_video(path: str, target_fps: float = 15.0, max_frames: int = 300) -> dict:
+def analyze_video(
+    path: str,
+    target_fps: float = 60.0,
+    max_frames: int = 600,
+    crop: tuple[float, float, float, float] | None = None,
+) -> dict:
     """Run pose estimation on a video and return per-frame landmarks + angles.
 
-    Frames are sampled down to about ``target_fps`` to keep it fast.
+    Frames are sampled down to about ``target_fps`` to keep it fast. A forward
+    swing lasts about a quarter of a second, so up to 60 fps (when the clip has
+    it) gives the scoring enough frames to find contact. ``crop`` (left, top, right, bottom as 0 to 1
+    fractions) analyzes part of the frame; it is used for split-screen
+    reference clips. Each frame also says whether the camera cut to a new shot
+    since the previous frame, so a swing is never pieced together across a cut.
     """
     if not MODEL_PATH.exists():
         raise FileNotFoundError(
@@ -92,6 +106,7 @@ def analyze_video(path: str, target_fps: float = 15.0, max_frames: int = 300) ->
     frames = []
     width = height = 0
     index = 0
+    prev_thumb = None
     with vision.PoseLandmarker.create_from_options(options) as landmarker:
         while len(frames) < max_frames:
             ok, bgr = cap.read()
@@ -100,7 +115,13 @@ def analyze_video(path: str, target_fps: float = 15.0, max_frames: int = 300) ->
             if index % step:
                 index += 1
                 continue
+            if crop is not None:
+                h, w = bgr.shape[:2]
+                bgr = bgr[int(crop[1] * h):int(crop[3] * h), int(crop[0] * w):int(crop[2] * w)]
             height, width = bgr.shape[:2]
+            thumb = cv2.resize(cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY), (32, 32)).astype("float32")
+            cut = prev_thumb is not None and float(abs(thumb - prev_thumb).mean()) > CUT_THRESHOLD
+            prev_thumb = thumb
             rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
             image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
             t_ms = int(index * 1000 / src_fps)
@@ -115,9 +136,10 @@ def analyze_video(path: str, target_fps: float = 15.0, max_frames: int = 300) ->
                     "tMs": t_ms,
                     "landmarks": lms,
                     "angles": joint_angles(lms, width, height),
+                    "cut": cut,
                 })
             else:
-                frames.append({"tMs": t_ms, "landmarks": None, "angles": None})
+                frames.append({"tMs": t_ms, "landmarks": None, "angles": None, "cut": cut})
             index += 1
     cap.release()
 

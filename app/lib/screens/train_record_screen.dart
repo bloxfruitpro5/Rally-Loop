@@ -14,8 +14,15 @@ class TrainRecordScreen extends StatelessWidget {
   Future<void> _uploadVideo(BuildContext context, Stroke stroke) async {
     final video = await ImagePicker().pickVideo(source: ImageSource.gallery);
     if (video == null || !context.mounted) return;
+    final data = context.read<MockData>();
     await Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => PoseReviewScreen(video: video, stroke: stroke)),
+      MaterialPageRoute<void>(
+        builder: (_) => PoseReviewScreen(
+          video: video,
+          stroke: stroke,
+          onScored: (scoring) => data.addScoredSwings(stroke.id, scoring),
+        ),
+      ),
     );
   }
 

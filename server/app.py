@@ -11,6 +11,7 @@ from flask import Flask, jsonify, request
 from flask_cors import CORS
 
 from pose import MODEL_PATH, analyze_video
+from scoring import score_clip
 
 # Matches the stroke ids in app/lib/data/mock_data.dart.
 STROKES = {"fh", "bh", "serve", "return"}
@@ -29,10 +30,13 @@ def health():
 def analyze():
     video = request.files.get("video")
     stroke = (request.form.get("stroke") or "").lower()
+    hand = (request.form.get("hand") or "right").lower()
     if video is None or not video.filename:
         return jsonify(error="Send the clip as multipart form field 'video'"), 400
     if stroke not in STROKES:
         return jsonify(error=f"'stroke' must be one of {sorted(STROKES)}"), 400
+    if hand not in {"right", "left", "auto"}:
+        return jsonify(error="'hand' must be right, left or auto"), 400
 
     suffix = os.path.splitext(video.filename)[1] or ".mp4"
     fd, path = tempfile.mkstemp(suffix=suffix)
@@ -51,8 +55,15 @@ def analyze():
         os.remove(path)
 
     result["stroke"] = stroke
-    # Scoring against a reference swing comes next (plan.md 2.2).
-    result["matchPercent"] = None
+    try:
+        scoring = score_clip(
+            result["frames"], result["video"]["width"], result["video"]["height"], stroke, hand
+        )
+    except Exception as e:  # the skeleton is still useful without a score
+        app.logger.exception("scoring failed")
+        scoring = {"available": False, "reason": f"Scoring failed: {e}", "swings": []}
+    result["scoring"] = scoring
+    result["matchPercent"] = scoring.get("matchPercent")
     return jsonify(result)
 
 

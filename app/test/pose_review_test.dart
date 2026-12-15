@@ -103,4 +103,84 @@ void main() {
     );
     expect(find.text('90°'), findsOneWidget);
   });
+
+  Map<String, dynamic> scoredResponse() => {
+        ..._response(),
+        'matchPercent': 82,
+        'scoring': {
+          'available': true,
+          'hand': 'right',
+          'matchPercent': 82,
+          'bestSwing': 0,
+          'consistency': null,
+          'swings': [
+            {
+              'startMs': 0,
+              'backswingMs': 40,
+              'contactMs': 100,
+              'finishMs': 200,
+              'matchPercent': 82,
+              'phaseScores': {'preparation': 80, 'forward': 85, 'follow': 79},
+              'metrics': [
+                {
+                  'id': 'contact_elbow',
+                  'label': 'Elbow angle at contact',
+                  'unit': '°',
+                  'value': 118.4,
+                  'reference': 140.4,
+                  'delta': -22.0,
+                  'score': 64,
+                },
+              ],
+              'largestDeviation': {
+                'metric': 'contact_elbow',
+                'title': 'Cramped elbow at contact',
+                'detail': 'Extend through the ball.',
+              },
+            },
+          ],
+        },
+      };
+
+  test('scores are read from the response', () {
+    final scoring = PoseAnalysis.fromJson(scoredResponse()).scoring;
+    expect(scoring.available, isTrue);
+    expect(scoring.matchPercent, 82);
+    final swing = scoring.swings.single;
+    expect(swing.phaseScores['forward'], 85);
+    expect(swing.metrics.single.delta, -22.0);
+    expect(swing.deviationTitle, 'Cramped elbow at contact');
+    expect(PoseAnalysis.fromJson(_response()).scoring.swings, isEmpty);
+  });
+
+  test('scored swings replace the sample session and update Home', () {
+    final data = MockData();
+    data.addScoredSwings('fh', PoseAnalysis.fromJson(scoredResponse()).scoring);
+    expect(data.sessionSwings, hasLength(1));
+    expect(data.sessionSwings.single.matchPercent, 82);
+    expect(data.sessionSwings.single.metrics.single.displayValue, '-22°');
+    expect(data.strokeScores.firstWhere((s) => s.strokeId == 'fh').score, 82);
+  });
+
+  testWidgets('shows the match score and the biggest gap', (tester) async {
+    ClipScoring? reported;
+    final api = AnalysisApi(
+      client: MockClient((_) async => http.Response(jsonEncode(scoredResponse()), 200)),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PoseReviewScreen(
+          video: _clip,
+          stroke: MockData().strokes.first,
+          api: api,
+          onScored: (s) => reported = s,
+        ),
+      ),
+    );
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+    await tester.pump();
+    expect(find.text('82%'), findsOneWidget);
+    expect(find.text('Cramped elbow at contact'), findsOneWidget);
+    expect(reported?.matchPercent, 82);
+  });
 }

@@ -47,6 +47,7 @@ class PoseAnalysis {
     required this.videoHeight,
     required this.framesWithPose,
     required this.samples,
+    this.scoring = ClipScoring.none,
   });
 
   final int videoWidth;
@@ -55,6 +56,9 @@ class PoseAnalysis {
 
   /// In time order.
   final List<PoseSample> samples;
+
+  /// Comparison with the pro reference swing.
+  final ClipScoring scoring;
 
   factory PoseAnalysis.fromJson(Map<String, dynamic> json) {
     final video = json['video'] as Map<String, dynamic>;
@@ -66,6 +70,7 @@ class PoseAnalysis {
         for (final frame in json['frames'] as List)
           PoseSample.fromJson(frame as Map<String, dynamic>),
       ],
+      scoring: ClipScoring.fromJson(json['scoring'] as Map<String, dynamic>?),
     );
   }
 
@@ -114,6 +119,125 @@ class PoseAnalysis {
             a[i].visibility + (b[i].visibility - a[i].visibility) * t,
           ),
       ],
+    );
+  }
+}
+
+/// One key-position measurement of a swing compared with the pros.
+class SwingMetric {
+  const SwingMetric({
+    required this.id,
+    required this.label,
+    required this.unit,
+    required this.value,
+    required this.reference,
+    required this.delta,
+    required this.score,
+  });
+
+  final String id;
+  final String label;
+
+  /// '°' or 'in' (inches are estimated from the player's torso length).
+  final String unit;
+  final double value;
+  final double reference;
+
+  /// [value] minus [reference].
+  final double delta;
+
+  /// 0 to 100.
+  final int score;
+
+  factory SwingMetric.fromJson(Map<String, dynamic> json) => SwingMetric(
+        id: json['id'] as String,
+        label: json['label'] as String,
+        unit: json['unit'] as String,
+        value: (json['value'] as num).toDouble(),
+        reference: (json['reference'] as num).toDouble(),
+        delta: (json['delta'] as num).toDouble(),
+        score: (json['score'] as num).round(),
+      );
+}
+
+/// One swing found in the clip, scored against the pro reference.
+class SwingScore {
+  const SwingScore({
+    required this.contactMs,
+    required this.matchPercent,
+    required this.phaseScores,
+    required this.metrics,
+    this.deviationTitle,
+    this.deviationDetail,
+  });
+
+  final int contactMs;
+  final int matchPercent;
+
+  /// 'preparation', 'forward' and 'follow', 0 to 100 each.
+  final Map<String, int> phaseScores;
+  final List<SwingMetric> metrics;
+
+  /// The biggest gap to the pros, worded for the player. Null when close.
+  final String? deviationTitle;
+  final String? deviationDetail;
+
+  factory SwingScore.fromJson(Map<String, dynamic> json) {
+    final deviation = json['largestDeviation'] as Map<String, dynamic>?;
+    return SwingScore(
+      contactMs: (json['contactMs'] as num).toInt(),
+      matchPercent: (json['matchPercent'] as num).round(),
+      phaseScores: {
+        for (final e in (json['phaseScores'] as Map<String, dynamic>? ?? const {}).entries)
+          e.key: (e.value as num).round(),
+      },
+      metrics: [
+        for (final m in json['metrics'] as List? ?? const [])
+          SwingMetric.fromJson(m as Map<String, dynamic>),
+      ],
+      deviationTitle: deviation?['title'] as String?,
+      deviationDetail: deviation?['detail'] as String?,
+    );
+  }
+}
+
+/// The server's comparison of every swing in the clip with the pros.
+class ClipScoring {
+  const ClipScoring({
+    required this.available,
+    required this.swings,
+    this.matchPercent,
+    this.bestSwing,
+    this.consistency,
+    this.reason,
+  });
+
+  /// False when there's no pro reference for this stroke yet.
+  final bool available;
+  final List<SwingScore> swings;
+
+  /// Average over [swings]; null when none were found.
+  final int? matchPercent;
+  final int? bestSwing;
+  final int? consistency;
+
+  /// Why nothing was scored, worded for the player.
+  final String? reason;
+
+  static const none = ClipScoring(available: false, swings: []);
+
+  factory ClipScoring.fromJson(Map<String, dynamic>? json) {
+    if (json == null) return none;
+    return ClipScoring(
+      available: json['available'] as bool? ?? false,
+      swings: [
+        for (final s in json['swings'] as List? ?? const [])
+          SwingScore.fromJson(s as Map<String, dynamic>),
+      ],
+      matchPercent: (json['matchPercent'] as num?)?.round(),
+      bestSwing: (json['bestSwing'] as num?)?.toInt(),
+      consistency: (json['consistency'] as num?)?.round(),
+      reason: json['reason'] as String?,
     );
   }
 }

@@ -28,11 +28,14 @@ class AnalysisApi {
   final String baseUrl;
   final http.Client _client;
 
-  Future<PoseAnalysis> analyze(XFile video, {required String strokeId}) async {
+  /// [hand] is the player's racket hand, 'right' or 'left'. Left-handed
+  /// swings are mirrored on the server before scoring.
+  Future<PoseAnalysis> analyze(XFile video, {required String strokeId, String hand = 'right'}) async {
     final http.Response response;
     try {
       final request = http.MultipartRequest('POST', Uri.parse('$baseUrl/analyze'))
         ..fields['stroke'] = strokeId
+        ..fields['hand'] = hand
         ..files.add(
           http.MultipartFile('video', video.openRead(), await video.length(), filename: video.name),
         );

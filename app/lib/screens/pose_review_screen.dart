@@ -14,10 +14,13 @@ import 'package:video_player/video_player.dart';
 
 /// Sends a clip to the analysis server, then plays it with the real skeleton.
 class PoseReviewScreen extends StatefulWidget {
-  const PoseReviewScreen({super.key, required this.video, required this.stroke, this.api});
+  const PoseReviewScreen({super.key, required this.video, required this.stroke, this.api, this.onScored});
 
   final XFile video;
   final Stroke stroke;
+
+  /// Called once with the server's scores, so the session and Home can update.
+  final ValueChanged<ClipScoring>? onScored;
 
   /// Only passed in by tests.
   final AnalysisApi? api;
@@ -74,6 +77,7 @@ class _PoseReviewScreenState extends State<PoseReviewScreen> with SingleTickerPr
         _analysis = analysis;
         _player = player;
       });
+      if (analysis.scoring.swings.isNotEmpty) widget.onScored?.call(analysis.scoring);
     } on AnalysisException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } catch (e) {
@@ -242,6 +246,11 @@ class _PoseReviewScreenState extends State<PoseReviewScreen> with SingleTickerPr
             ],
           ),
         ),
+        const SizedBox(height: 8),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 240),
+          child: SingleChildScrollView(child: _ScoreCard(scoring: analysis.scoring, onJump: _seek)),
+        ),
       ],
     );
   }
@@ -335,4 +344,139 @@ class _AngleGrid extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Match with the pros: score, biggest gap, and the key positions.
+class _ScoreCard extends StatefulWidget {
+  const _ScoreCard({required this.scoring, required this.onJump});
+
+  final ClipScoring scoring;
+
+  /// Jumps the video to a swing's contact.
+  final ValueChanged<Duration> onJump;
+
+  @override
+  State<_ScoreCard> createState() => _ScoreCardState();
+}
+
+class _ScoreCardState extends State<_ScoreCard> {
+  late int _index = widget.scoring.bestSwing ?? 0;
+  bool _expanded = false;
+
+  static const _phaseLabels = {'preparation': 'Prep', 'forward': 'Swing', 'follow': 'Finish'};
+
+  @override
+  Widget build(BuildContext context) {
+    final scoring = widget.scoring;
+    final decoration = BoxDecoration(
+      color: AppColors.card,
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: AppColors.border),
+    );
+    if (scoring.swings.isEmpty) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(14),
+        decoration: decoration,
+        child: Text(
+          scoring.reason ?? 'No score for this clip.',
+          style: const TextStyle(color: AppColors.textMuted),
+        ),
+      );
+    }
+    final swing = scoring.swings[_index.clamp(0, scoring.swings.length - 1)];
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+      decoration: decoration,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(
+                '${swing.matchPercent}%',
+                style: const TextStyle(color: AppColors.accent, fontWeight: FontWeight.w800, fontSize: 28),
+              ),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Text('match with the pros', style: TextStyle(color: AppColors.textMuted)),
+              ),
+              if (scoring.swings.length > 1)
+                for (var i = 0; i < scoring.swings.length; i++)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 4),
+                    child: ChoiceChip(
+                      label: Text('#${i + 1}'),
+                      selected: i == _index,
+                      onSelected: (_) {
+                        setState(() => _index = i);
+                        widget.onJump(Duration(milliseconds: scoring.swings[i].contactMs));
+                      },
+                    ),
+                  ),
+            ],
+          ),
+          Row(
+            children: [
+              for (final entry in swing.phaseScores.entries)
+                Padding(
+                  padding: const EdgeInsets.only(right: 12),
+                  child: Text(
+                    '${_phaseLabels[entry.key] ?? entry.key} ${entry.value}',
+                    style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+                  ),
+                ),
+              const Spacer(),
+              TextButton(
+                onPressed: () => widget.onJump(Duration(milliseconds: swing.contactMs)),
+                child: const Text('Show contact'),
+              ),
+            ],
+          ),
+          if (swing.deviationTitle != null) ...[
+            Text(swing.deviationTitle!, style: const TextStyle(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 2),
+            Text(swing.deviationDetail ?? '', style: const TextStyle(color: AppColors.textMuted, fontSize: 13)),
+          ],
+          TextButton(
+            onPressed: () => setState(() => _expanded = !_expanded),
+            child: Text(_expanded ? 'Hide key positions' : 'Show key positions'),
+          ),
+          if (_expanded)
+            for (final m in swing.metrics)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 3),
+                child: Row(
+                  children: [
+                    Expanded(child: Text(m.label, style: const TextStyle(fontSize: 13))),
+                    Text(
+                      'You ${_fmt(m.value, m.unit)} · Pro ${_fmt(m.reference, m.unit)}',
+                      style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+                    ),
+                    const SizedBox(width: 8),
+                    SizedBox(
+                      width: 30,
+                      child: Text(
+                        '${m.score}',
+                        textAlign: TextAlign.right,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          color: m.score >= 80
+                              ? AppColors.accent
+                              : m.score >= 60
+                                  ? AppColors.warning
+                                  : AppColors.danger,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+        ],
+      ),
+    );
+  }
+
+  static String _fmt(double value, String unit) => '${value.round()}${unit == 'in' ? ' in' : unit}';
 }

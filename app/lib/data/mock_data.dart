@@ -3,6 +3,7 @@ import 'package:rallyloop/models/challenge.dart';
 import 'package:rallyloop/models/coach_message.dart';
 import 'package:rallyloop/models/community_post.dart';
 import 'package:rallyloop/models/pick_up_session.dart';
+import 'package:rallyloop/models/pose_analysis.dart';
 import 'package:rallyloop/models/session_recap.dart';
 import 'package:rallyloop/models/stroke.dart';
 import 'package:rallyloop/models/swing.dart';
@@ -79,7 +80,8 @@ class MockData extends ChangeNotifier {
     ),
   ];
 
-  final List<StrokeScore> strokeScores = const [
+  /// Per-stroke match scores on Home. Seed values until a stroke is scored.
+  List<StrokeScore> strokeScores = const [
     StrokeScore(strokeId: 'fh', shortLabel: 'Forehand', score: 82),
     StrokeScore(strokeId: 'bh', shortLabel: 'Backhand', score: 71),
     StrokeScore(strokeId: 'serve', shortLabel: 'Serve', score: 64),
@@ -320,6 +322,9 @@ class MockData extends ChangeNotifier {
 
   int _localId = 0;
 
+  /// True once a swing scored by the analysis server is in the session.
+  bool _hasScoredSwings = false;
+
   Stroke get selectedStroke => strokeById(selectedStrokeId);
 
   int get totalSwings => trainingStats.totalSwings;
@@ -476,6 +481,46 @@ class MockData extends ChangeNotifier {
     if (photoBytes != null) {
       user.photoBytes = photoBytes;
     }
+    notifyListeners();
+  }
+
+  /// Adds the swings the server scored to this session and refreshes the Home
+  /// scores. The first scored swing replaces the sample session swings.
+  void addScoredSwings(String strokeId, ClipScoring scoring) {
+    if (scoring.swings.isEmpty) return;
+    if (!_hasScoredSwings) {
+      swings.clear();
+      focusSwingIndex = null;
+      _hasScoredSwings = true;
+    }
+    final now = DateTime.now();
+    for (final scored in scoring.swings) {
+      swings.add(
+        Swing(
+          id: 'scored-${_localId++}',
+          strokeId: strokeId,
+          matchPercent: scored.matchPercent,
+          recordedAt: now,
+          largestDeviation: scored.deviationTitle ?? 'Close to the pros',
+          largestDeviationDetail: scored.deviationDetail ?? 'No big gaps from the pro reference on this swing.',
+          metrics: [
+            for (final m in scored.metrics)
+              JointMetric(joint: m.label, deltaDegrees: m.delta.round(), unit: m.unit),
+          ],
+        ),
+      );
+    }
+
+    final forStroke = [for (final s in swings) if (s.strokeId == strokeId) s.matchPercent];
+    final average = (forStroke.reduce((a, b) => a + b) / forStroke.length).round();
+    strokeScores = [
+      for (final score in strokeScores)
+        score.strokeId == strokeId
+            ? StrokeScore(strokeId: score.strokeId, shortLabel: score.shortLabel, score: average)
+            : score,
+    ];
+    user.techniqueScore =
+        (strokeScores.map((s) => s.score).reduce((a, b) => a + b) / strokeScores.length).round();
     notifyListeners();
   }
 
